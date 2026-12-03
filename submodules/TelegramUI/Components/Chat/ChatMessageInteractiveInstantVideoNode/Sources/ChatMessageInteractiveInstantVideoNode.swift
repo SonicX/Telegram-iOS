@@ -1,5 +1,6 @@
 import Foundation
 import UIKit
+import AVFoundation
 import AsyncDisplayKit
 import Display
 import SwiftSignalKit
@@ -1721,9 +1722,36 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
             item.context.sharedContext.mediaManager.playlistControl(.playback(.togglePlayPause), type: .voice)
             return true
         }
+        voDiagLog("[VO-DIAG][ROUND] audio-before \(ChatMessageInteractiveInstantVideoNode.voAudioStateDescription()) incoming=\(item.message.effectivelyIncoming(item.context.account.peerId))")
         let opened = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default))
         voDiagLog("[VO-DIAG][ROUND] activate msg=\(item.message.id.id) open=\(opened) status=\(statusString)")
+        // Отзыв LOVEтамина 2026-12-01: чужие кружки играют без звука (плеер
+        // есть, звука нет), свои — со звуком. Через 1,5 с пишем состояние
+        // аудиосессии и плеера, чтобы увидеть, где теряется звук.
+        let messageId = item.message.id
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            let _ = (item.context.sharedContext.mediaManager.globalMediaPlayerState
+            |> take(1)
+            |> deliverOnMainQueue).startStandalone(next: { playlistStateAndType in
+                var playerString = "none"
+                if let (_, state, type) = playlistStateAndType {
+                    switch state {
+                    case let .state(state):
+                        playerString = "type=\(type) status=\(state.status.status) rate=\(state.status.baseRate) soundEnabled=\(state.status.soundEnabled) item=\(String(describing: state.item.id))"
+                    case .loading:
+                        playerString = "type=\(type) loading"
+                    }
+                }
+                voDiagLog("[VO-DIAG][ROUND] audio-after msg=\(messageId.id) \(ChatMessageInteractiveInstantVideoNode.voAudioStateDescription()) player: \(playerString)")
+            })
+        }
         return true
+    }
+    
+    static func voAudioStateDescription() -> String {
+        let session = AVAudioSession.sharedInstance()
+        let outputs = session.currentRoute.outputs.map { $0.portType.rawValue }.joined(separator: ",")
+        return "category=\(session.category.rawValue) mode=\(session.mode.rawValue) volume=\(String(format: "%.2f", session.outputVolume)) otherAudio=\(session.isOtherAudioPlaying) route=\(outputs)"
     }
     
     public func videoContentNode(at point: CGPoint) -> ASDisplayNode? {

@@ -240,6 +240,16 @@ private final class ItemNode: ASDisplayNode {
         }
         //
         
+        // VoiceOver: вкладки папок снизу (стиль iOS) были кнопками без подписи
+        // и роли (отзыв Кристины 2026-11-27).
+        self.buttonNode.isAccessibilityElement = true
+        self.buttonNode.accessibilityLabel = title.text
+        self.buttonNode.accessibilityValue = unreadCount != 0 ? presentationData.strings.VoiceOver_Chat_UnreadMessages(Int32(unreadCount)) : nil
+        self.buttonNode.accessibilityTraits = isSelected ? [.button, .selected] : [.button]
+        self.badgeContainerNode.isAccessibilityElement = false
+        self.titleNode.isAccessibilityElement = false
+        self.shortTitleNode.isAccessibilityElement = false
+        
         if unreadCount != 0 {
             self.badgeTextNode.attributedText = NSAttributedString(string: "\(unreadCount)", font: Font.regular(14.0), textColor: presentationData.theme.list.itemCheckColors.foregroundColor)
             self.badgeBackgroundActiveNode.isHidden = !isSelected && !unreadHasUnmuted

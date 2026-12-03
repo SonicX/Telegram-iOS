@@ -164,6 +164,27 @@ private final class GlassButtonView: UIView {
         fatalError("init(coder:) has not been implemented")
     }
     
+    // VoiceOver: кнопка — это обёртка, нажимается вложенная UIButton.
+    override var accessibilityTraits: UIAccessibilityTraits {
+        get {
+            var traits: UIAccessibilityTraits = .button
+            if !(self.isEnabled && !self.isImplicitlyDisabled) {
+                traits.insert(.notEnabled)
+            }
+            return traits
+        }
+        set {
+        }
+    }
+    
+    override func accessibilityActivate() -> Bool {
+        guard self.isEnabled && !self.isImplicitlyDisabled else {
+            return false
+        }
+        self.button.sendActions(for: .touchUpInside)
+        return true
+    }
+    
     func update(theme: PresentationTheme, size: CGSize, transition: ComponentTransition) {
         let params = Params(theme: theme, size: size)
         if self.params != params {
@@ -255,12 +276,12 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
         self.cloudButton = GlassButtonView()
         self.cloudButton.icon = "SaveToCloud"
         self.cloudButton.isAccessibilityElement = true
-        self.cloudButton.accessibilityLabel = "Save To Cloud"
+        self.cloudButton.accessibilityLabel = strings.baseLanguageCode.hasPrefix("ru") ? "Сохранить в Избранное" : "Save To Cloud"
 
         self.forwardHideNamesButton = GlassButtonView()
         self.forwardHideNamesButton.image = generateTintedImage(image: UIImage(bundleImageName: "Avatar/AnonymousSenderIcon"), color: theme.chat.inputPanel.panelControlAccentColor, customSize: CGSize(width: 28.0, height: 28.0))
         self.forwardHideNamesButton.isAccessibilityElement = true
-        self.forwardHideNamesButton.accessibilityLabel = "Hide Sender Name"
+        self.forwardHideNamesButton.accessibilityLabel = strings.baseLanguageCode.hasPrefix("ru") ? "Переслать без имени отправителя" : "Hide Sender Name"
         //
         
         self.shareButton = GlassButtonView()
@@ -314,6 +335,16 @@ public final class ChatMessageSelectionInputPanelNode: ChatInputPanelNode {
     
     deinit {
         self.canDeleteMessagesDisposable.dispose()
+    }
+    
+    // VoiceOver: кнопки панели — UIView, добавленные прямо во view ноды; ASDK
+    // собирает элементы доступности только из подузлов, и кнопки внизу
+    // экрана в режиме выделения звучали без подписей (отзыв Кристины
+    // 2026-11-27). Отдаём видимые кнопки слева направо.
+    @objc func customAccessibilityElements() -> [Any]? {
+        let candidates: [GlassButtonView] = [self.deleteButton, self.reportButton, self.tagButton, self.tagEditButton, self.shareButton, self.cloudButton, self.forwardHideNamesButton, self.forwardButton]
+        let visible = candidates.filter { $0.superview != nil && !$0.isHidden && $0.alpha > 0.01 && $0.bounds.width > 1.0 }
+        return visible.sorted(by: { $0.frame.minX < $1.frame.minX })
     }
     
     private func updateActions() {

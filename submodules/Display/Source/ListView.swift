@@ -8965,6 +8965,12 @@ open class ListView: ASDisplayNode, ASScrollViewDelegate, ASGestureRecognizerDel
     /// строку, где пользователь был (лог 2026-11-08: «Ириша» → «Влад» на 27
     /// строк выше, затем подскролл туда).
     public var accessibilityGuardsSpontaneousJumps: Bool = false
+    /// Требовать недавнюю перестройку списка (список чатов). Лента чата
+    /// выключает: после действия с сообщением (копировать, сохранить контакт)
+    /// закрывается меню или всплывашка, и iOS сажает курсор на случайный
+    /// элемент далеко за экраном без всякой перестройки (отзывы Кристины и
+    /// Маргариты 2026-11-26/30, лог: скачки на 23–35 сообщений назад).
+    public var accessibilitySpontaneousJumpRequiresListMutation: Bool = true
     private var accessibilitySpontaneousJumpRedirects: [CFTimeInterval] = []
 
     private func redirectSpontaneousJumpIfNeeded(focusedFrame: CGRect, toIndex: Int, fromIndex: Int, elementData: [(Int, UIAccessibilityElement)]) -> Bool {
@@ -8972,9 +8978,13 @@ open class ListView: ASDisplayNode, ASScrollViewDelegate, ASGestureRecognizerDel
             return false
         }
         let now = CACurrentMediaTime()
-        guard now - self.accessibilityLastListMutationTimestamp < 2.0,
+        guard !self.accessibilitySpontaneousJumpRequiresListMutation || now - self.accessibilityLastListMutationTimestamp < 2.0,
               now - voAccessibilityLastTouchExplorationTimestamp > 0.7,
               !self.accessibilityInitialFocusPending else {
+            return false
+        }
+        if let posted = self.accessibilityLastPostedFocusElement, let target = elementData.first(where: { $0.0 == toIndex })?.1 as? FocusTrackingAccessibilityElement, self.accessibilityIsSameRow(posted, target) {
+            // Курсор туда поставили мы сами (переход к ответу, упоминанию…).
             return false
         }
         guard let clip = self.accessibilityClippingFrameInScreenCoordinates(), !focusedFrame.isNull, !focusedFrame.intersects(clip) else {
@@ -8986,6 +8996,11 @@ open class ListView: ASDisplayNode, ASScrollViewDelegate, ASGestureRecognizerDel
         }
         let previousFrame = UIAccessibility.convertToScreenCoordinates(previousView.bounds, in: previousView)
         guard !previousFrame.isNull, previousFrame.intersects(clip) else {
+            return false
+        }
+        // С ВЫСОКОГО сообщения свайп назад iOS уводит через элементы за экран —
+        // это разбирает tall-wrap-back ниже, возвращать туда нельзя.
+        guard previousView.bounds.height < clip.height * 0.7 else {
             return false
         }
         // Защита от зацикливания: не больше 3 возвратов за 5 секунд.

@@ -522,6 +522,12 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
         var neighborStableIds: [UInt64] = []
     }
     private var voFocusJumpLastState: VoFocusJumpState?
+    // Сообщение, стоявшее под курсором, исчезло (удалили). voDetectFocusJump
+    // вызывается ДО редиректа и сразу перезаписывает voFocusJumpLastState
+    // новым (случайным) элементом — поэтому удалённое запоминаем отдельно,
+    // иначе voFocusRedirectAfterRemoval его никогда не видел (отзыв Кристины
+    // 2026-11-26: после удаления в «Избранном» курсор улетал на 23 сообщения).
+    private var voFocusRemovedState: VoFocusJumpState?
     public var originalHistoryView: MessageHistoryView? {
         return self.historyView?.originalView
     }
@@ -1129,6 +1135,8 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
         self.accessibilityFocusRedirectAfterRemoval = { [weak self] localIndex in
             return self?.voFocusRedirectAfterRemoval(localIndex: localIndex)
         }
+        self.accessibilityGuardsSpontaneousJumps = true
+        self.accessibilitySpontaneousJumpRequiresListMutation = false
         
         self.accessibilityScrollPositionAnnouncement = { [weak self] in
             guard let self else { return nil }
@@ -7194,6 +7202,7 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
         let dt = String(format: "%.2f", now - previous.timestamp)
         guard let previousPosition = entries.firstIndex(where: { $0.stableId == previous.stableId }) else {
             voDiagLog("[VO-DIAG][JUMP] prev-gone dt=\(dt)s entries \(previous.entriesCount)→\(entries.count) from=\(previous.description) to=\(description)")
+            self.voFocusRemovedState = previous
             return
         }
         let distance = position - previousPosition
@@ -7227,7 +7236,11 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
     /// сообщения (более нового, иначе более старого). См.
     /// ListView.accessibilityFocusRedirectAfterRemoval.
     private func voFocusRedirectAfterRemoval(localIndex: Int) -> Int? {
-        guard let previous = self.voFocusJumpLastState, CACurrentMediaTime() - previous.timestamp < 120.0 else {
+        guard let previous = self.voFocusRemovedState else {
+            return nil
+        }
+        self.voFocusRemovedState = nil
+        guard CACurrentMediaTime() - previous.timestamp < 120.0 else {
             return nil
         }
         guard let historyView = (self.opaqueTransactionState as? ChatHistoryTransactionOpaqueState)?.historyView else {

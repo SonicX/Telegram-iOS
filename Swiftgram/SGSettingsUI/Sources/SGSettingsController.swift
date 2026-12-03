@@ -68,6 +68,8 @@ private enum SGBoolSetting: String {
     case hideReactions
     case voChatOpenFocusUnread
     case voOpenForumAsTabs
+    case voReplyInfoAfterText
+    case voTodayTimeOnly
     case showRepostToStory
     case contextShowSelectFromUser
     case contextShowSaveToCloud
@@ -159,6 +161,10 @@ private func SGControllerEntries(presentationData: PresentationData, callListSet
     entries.append(.notice(id: id.count, section: .voiceOver, text: voIsRu ? "Выключено — как в официальном Telegram: курсор встаёт на название чата, лента прокручена к непрочитанному, коснитесь середины экрана. Включено — курсор сам переходит на первое непрочитанное сообщение." : "Off — like official Telegram: focus stays on the chat title, the list is scrolled to unread messages. On — focus moves to the first unread message."))
     entries.append(.toggle(id: id.count, section: .voiceOver, settingName: .voOpenForumAsTabs, value: SGSimpleSettings.shared.voOpenForumAsTabs, text: voIsRu ? "Группы с темами — отдельным списком тем" : "Open topic groups as a topic list", enabled: true))
     entries.append(.notice(id: id.count, section: .voiceOver, text: voIsRu ? "Включено — группа с темами открывается отдельным экраном: сначала поиск, затем все темы списком, затем «Назад» и шапка группы. Общей ленты сообщений нет — сообщения видны, когда войдёте в тему. Выключено — как в Telegram: темы открываются рядом со списком чатов." : "On — a group with topics opens as a separate screen: search first, then all topics, then Back and the group header. Messages appear after you open a topic. Off — like Telegram: topics open next to the chat list."))
+    entries.append(.toggle(id: id.count, section: .voiceOver, settingName: .voReplyInfoAfterText, value: SGSimpleSettings.shared.voReplyInfoAfterText, text: voIsRu ? "Сведения об ответе — после текста" : "Reply info after message text", enabled: true))
+    entries.append(.notice(id: id.count, section: .voiceOver, text: voIsRu ? "Включено — сначала звучат имя отправителя и текст, а в конце «Ответ на: имя» и текст сообщения, на которое ответили. Выключено — «Ответ на: имя» звучит в начале, перед именем отправителя." : "On — sender and text first, then \"Reply to: name\" and the replied message at the end. Off — \"Reply to\" is read first, before the sender."))
+    entries.append(.toggle(id: id.count, section: .voiceOver, settingName: .voTodayTimeOnly, value: SGSimpleSettings.shared.voTodayTimeOnly, text: voIsRu ? "У сегодняшних сообщений — только время" : "Time only for today's messages", enabled: true))
+    entries.append(.notice(id: id.count, section: .voiceOver, text: voIsRu ? "Включено — у сообщений за сегодня в конце звучит только время отправки. У вчерашних и более старых дата остаётся." : "On — today's messages end with the time only. Older messages keep the date."))
     
     if SGSimpleSettings.shared.canUseNY {
         entries.append(.header(id: id.count, section: .trending, text: i18n("Settings.NY.Header", lang), badge: newStr))
@@ -458,6 +464,10 @@ public func sgSettingsController(context: AccountContext/*, focusOnItemTag: Int?
             SGSimpleSettings.shared.voChatOpenFocusUnread = value
         case .voOpenForumAsTabs:
             SGSimpleSettings.shared.voOpenForumAsTabs = value
+        case .voReplyInfoAfterText:
+            SGSimpleSettings.shared.voReplyInfoAfterText = value
+        case .voTodayTimeOnly:
+            SGSimpleSettings.shared.voTodayTimeOnly = value
         case .showRepostToStory:
             SGSimpleSettings.shared.showRepostToStoryV2 = value
         case .contextShowSelectFromUser:

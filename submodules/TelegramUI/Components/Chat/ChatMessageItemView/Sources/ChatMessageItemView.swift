@@ -502,7 +502,15 @@ public final class ChatMessageAccessibilityData {
                 
                 result += "\(text)"
                 
-                let dateString = DateFormatter.localizedString(from: Date(timeIntervalSince1970: Double(message.timestamp)), dateStyle: .medium, timeStyle: .short)
+                // Настройка OpenGram «У сегодняшних сообщений — только время»
+                // (отзыв Лизы 2026-11-28): дата и год у сегодняшних лишние.
+                let messageDate = Date(timeIntervalSince1970: Double(message.timestamp))
+                let dateString: String
+                if SGSimpleSettings.shared.voTodayTimeOnly && Calendar.current.isDateInToday(messageDate) {
+                    dateString = DateFormatter.localizedString(from: messageDate, dateStyle: .none, timeStyle: .short)
+                } else {
+                    dateString = DateFormatter.localizedString(from: messageDate, dateStyle: .medium, timeStyle: .short)
+                }
                 
                 result += "\n\(dateString)"
                 if !isIncoming && !isReply {
@@ -560,6 +568,7 @@ public final class ChatMessageAccessibilityData {
         
         var (label, value) = dataForMessage(item.message, false)
         var replyValue: String?
+        var replyAfterTextLabel: String?
 
         // VoiceOver: пост из нескольких файлов (музыка, документы) — бабл один,
         // а озвучка строилась только по первому файлу: не было ни количества,
@@ -707,20 +716,29 @@ public final class ChatMessageAccessibilityData {
                 }
             } else if let attribute = attribute as? ReplyMessageAttribute, let replyMessage = item.message.associatedMessages[attribute.messageId] {
                 var replyLabel: String
+                // Короче, чем «Ответ на сообщение от:» (отзыв Кристины 2026-11-27).
+                let replyIsRu = isRussianBaseLanguage(item: item)
                 if replyMessage.flags.contains(.Incoming) {
                     if let author = replyMessage.author {
-                        replyLabel = item.presentationData.strings.VoiceOver_Chat_ReplyFrom(EnginePeer(author).displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)).string
+                        let authorTitle = EnginePeer(author).displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)
+                        replyLabel = replyIsRu ? "Ответ на: \(authorTitle)" : item.presentationData.strings.VoiceOver_Chat_ReplyFrom(authorTitle).string
                     } else {
-                        replyLabel = item.presentationData.strings.VoiceOver_Chat_Reply
+                        replyLabel = replyIsRu ? "Ответ на сообщение" : item.presentationData.strings.VoiceOver_Chat_Reply
                     }
                 } else {
-                    replyLabel = item.presentationData.strings.VoiceOver_Chat_ReplyToYourMessage
+                    replyLabel = replyIsRu ? "Ответ на ваше сообщение" : item.presentationData.strings.VoiceOver_Chat_ReplyToYourMessage
                 }
                 
                 let (_, replyMessageValue) = dataForMessage(replyMessage, true)
                 replyValue = replyMessageValue
                 
-                label = "\(replyLabel) . \(label)"
+                if SGSimpleSettings.shared.voReplyInfoAfterText {
+                    // Настройка «Сведения об ответе — после текста»: имя и
+                    // текст сначала, «Ответ на: имя: текст» — в конце.
+                    replyAfterTextLabel = replyLabel
+                } else {
+                    label = "\(replyLabel) . \(label)"
+                }
             }
         }
         
@@ -910,7 +928,13 @@ public final class ChatMessageAccessibilityData {
             customActions.append(ChatMessageAccessibilityCustomAction(name: item.presentationData.strings.VoiceOver_MessageContextOpenMessageMenu, target: nil, selector: #selector(self.noop), action: .options))
         }
         
-        if let replyValue {
+        if let replyAfterTextLabel {
+            if let replyValue, !replyValue.isEmpty {
+                value = "\(value). \(replyAfterTextLabel): \(replyValue)"
+            } else {
+                value = "\(value). \(replyAfterTextLabel)"
+            }
+        } else if let replyValue {
             value = "\(value). \(item.presentationData.strings.VoiceOver_Chat_ReplyingToMessage(replyValue).string)"
         }
         if let voSummarySuffix {

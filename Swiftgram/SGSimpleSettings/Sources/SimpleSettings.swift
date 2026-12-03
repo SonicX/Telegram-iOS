@@ -98,6 +98,8 @@ public class SGSimpleSettings {
         case hideReactions
         case voChatOpenFocusUnread
         case voOpenForumAsTabs
+        case voReplyInfoAfterText
+        case voTodayTimeOnly
         case showRepostToStory
         case showRepostToStoryV2
         case contextShowSelectFromUser
@@ -245,6 +247,8 @@ public class SGSimpleSettings {
         Keys.hideReactions.rawValue: false,
         Keys.voChatOpenFocusUnread.rawValue: false,
         Keys.voOpenForumAsTabs.rawValue: false,
+        Keys.voReplyInfoAfterText.rawValue: false,
+        Keys.voTodayTimeOnly.rawValue: false,
         Keys.showRepostToStory.rawValue: true,
         Keys.contextShowSelectFromUser.rawValue: true,
         Keys.contextShowSaveToCloud.rawValue: true,
@@ -375,6 +379,15 @@ public class SGSimpleSettings {
     /// (как при переходе из уведомления), а не списком тем.
     @UserDefault(key: Keys.voOpenForumAsTabs.rawValue)
     public var voOpenForumAsTabs: Bool
+
+    /// Сведения об ответе («Ответ на: имя» и текст исходного сообщения)
+    /// озвучивать после текста сообщения, а не перед именем отправителя.
+    @UserDefault(key: Keys.voReplyInfoAfterText.rawValue)
+    public var voReplyInfoAfterText: Bool
+
+    /// У сегодняшних сообщений озвучивать только время, без даты и года.
+    @UserDefault(key: Keys.voTodayTimeOnly.rawValue)
+    public var voTodayTimeOnly: Bool
 
     // @available(*, deprecated, message: "Use showRepostToStoryV2 instead")
     @UserDefault(key: Keys.showRepostToStory.rawValue)
