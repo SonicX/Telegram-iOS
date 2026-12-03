@@ -528,6 +528,7 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
     // иначе voFocusRedirectAfterRemoval его никогда не видел (отзыв Кристины
     // 2026-11-26: после удаления в «Избранном» курсор улетал на 23 сообщения).
     private var voFocusRemovedState: VoFocusJumpState?
+    private var voFocusRemovedDetectedAt: Double = 0.0
     public var originalHistoryView: MessageHistoryView? {
         return self.historyView?.originalView
     }
@@ -7203,6 +7204,7 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
         guard let previousPosition = entries.firstIndex(where: { $0.stableId == previous.stableId }) else {
             voDiagLog("[VO-DIAG][JUMP] prev-gone dt=\(dt)s entries \(previous.entriesCount)→\(entries.count) from=\(previous.description) to=\(description)")
             self.voFocusRemovedState = previous
+            self.voFocusRemovedDetectedAt = now
             return
         }
         let distance = position - previousPosition
@@ -7240,7 +7242,11 @@ public final class ChatHistoryListNodeImpl: ListView, ChatHistoryNode, ChatHisto
             return nil
         }
         self.voFocusRemovedState = nil
-        guard CACurrentMediaTime() - previous.timestamp < 120.0 else {
+        // Возвращаем курсор только в том же событии фокуса, в котором
+        // заметили удаление. Иначе непогашенное состояние срабатывало через
+        // 7–40 с на обычном свайпе и уводило курсор (лог 2026-12-03).
+        guard CACurrentMediaTime() - self.voFocusRemovedDetectedAt < 1.0,
+              CACurrentMediaTime() - previous.timestamp < 120.0 else {
             return nil
         }
         guard let historyView = (self.opaqueTransactionState as? ChatHistoryTransactionOpaqueState)?.historyView else {

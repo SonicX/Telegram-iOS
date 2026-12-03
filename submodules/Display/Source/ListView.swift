@@ -8979,7 +8979,7 @@ open class ListView: ASDisplayNode, ASScrollViewDelegate, ASGestureRecognizerDel
         }
         let now = CACurrentMediaTime()
         guard !self.accessibilitySpontaneousJumpRequiresListMutation || now - self.accessibilityLastListMutationTimestamp < 2.0,
-              now - voAccessibilityLastTouchExplorationTimestamp > 0.7,
+              !self.voFocusCameFromRecentTouch(focusedFrame: focusedFrame),
               !self.accessibilityInitialFocusPending else {
             return false
         }
@@ -9092,13 +9092,29 @@ open class ListView: ASDisplayNode, ASScrollViewDelegate, ASGestureRecognizerDel
     /// естественный), и курсор ставится туда.
     public var accessibilityFocusRedirectAfterRemoval: ((Int) -> Int?)?
 
+    /// Фокус пришёл от касания пальцем: недавний hit-test, и его точка лежит
+    /// в элементе, на который сел курсор. Двойной тап по пункту меню
+    /// («Удалить из Избранного», «Копировать») тоже оставляет hit-test, но в
+    /// точке пункта меню, а курсор после закрытия меню iOS сажает на элемент
+    /// далеко за экраном — это не касание (лог 2026-12-03: три удаления
+    /// подряд, возврат курсора к соседу каждый раз гасился этой проверкой).
+    private func voFocusCameFromRecentTouch(focusedFrame: CGRect) -> Bool {
+        guard CACurrentMediaTime() - voAccessibilityLastTouchExplorationTimestamp < 0.7 else {
+            return false
+        }
+        guard let point = voAccessibilityLastTouchExplorationPoint, !focusedFrame.isNull, !focusedFrame.isEmpty else {
+            return true
+        }
+        return focusedFrame.insetBy(dx: -8.0, dy: -8.0).contains(point)
+    }
+
     private func redirectFocusAfterItemRemovalIfNeeded(focusedAny: Any, elementData: [(Int, UIAccessibilityElement)]) -> Bool {
         guard let provider = self.accessibilityFocusRedirectAfterRemoval,
               let focused = focusedAny as? FocusTrackingAccessibilityElement,
               let localIndex = focused.pinnedLocalIndex else {
             return false
         }
-        guard CACurrentMediaTime() - voAccessibilityLastTouchExplorationTimestamp > 0.7 else {
+        guard !self.voFocusCameFromRecentTouch(focusedFrame: focused.accessibilityFrame) else {
             return false
         }
         guard let targetIndex = provider(localIndex), targetIndex != localIndex else {
