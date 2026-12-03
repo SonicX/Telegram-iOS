@@ -109,6 +109,10 @@ final class EntityKeyboardAnimationTopPanelComponent: Component {
         
         func update(component: EntityKeyboardAnimationTopPanelComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
             self.component = component
+            // VoiceOver: иконка набора/раздела — без подписи не озвучивалась.
+            self.isAccessibilityElement = !component.title.isEmpty
+            self.accessibilityLabel = component.title
+            self.accessibilityTraits = .button
             
             let itemEnvironment = environment[EntityKeyboardTopPanelItemEnvironment.self].value
             
@@ -398,6 +402,10 @@ final class EntityKeyboardIconTopPanelComponent: Component {
             }
                 
             self.component = component
+            // VoiceOver: иконка набора/раздела — без подписи не озвучивалась.
+            self.isAccessibilityElement = !component.title.isEmpty
+            self.accessibilityLabel = component.title
+            self.accessibilityTraits = .button
             
             let color: UIColor
             if let customTintColor = component.customTintColor {
@@ -554,6 +562,10 @@ final class EntityKeyboardAvatarTopPanelComponent: Component {
             
             self.avatarNode.setPeer(context: component.context, theme: component.theme, peer: component.peer)
             self.component = component
+            // VoiceOver: иконка набора/раздела — без подписи не озвучивалась.
+            self.isAccessibilityElement = !component.title.isEmpty
+            self.accessibilityLabel = component.title
+            self.accessibilityTraits = .button
             
             let nativeIconSize: CGSize = itemEnvironment.isExpanded ? CGSize(width: 44.0, height: 44.0) : CGSize(width: 24.0, height: 24.0)
             let boundingIconSize: CGSize = itemEnvironment.isExpanded ? CGSize(width: 38.0, height: 38.0) : CGSize(width: 24.0, height: 24.0)
@@ -871,6 +883,10 @@ final class EntityKeyboardStaticStickersPanelComponent: Component {
             }
             
             self.component = component
+            // VoiceOver: иконка набора/раздела — без подписи не озвучивалась.
+            self.isAccessibilityElement = !component.title.isEmpty
+            self.accessibilityLabel = component.title
+            self.accessibilityTraits = .button
             self.itemEnvironment = itemEnvironment
             
             let itemLayout = ItemLayout(isExpanded: itemEnvironment.isExpanded, isActive: itemEnvironment.isHighlighted, width: availableSize.width, height: availableSize.height, itemCount: EmojiPagerContentComponent.StaticEmojiSegment.allCases.count)

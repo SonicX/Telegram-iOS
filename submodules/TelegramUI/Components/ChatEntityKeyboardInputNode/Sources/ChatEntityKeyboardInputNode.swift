@@ -358,6 +358,13 @@ public final class ChatEntityKeyboardInputNode: ChatInputNode {
     private let stateContext: StateContext?
     private let entityKeyboardView: ComponentHostView<Empty>
     
+    // VoiceOver: клавиатура стикеров/эмодзи — обычные UIView внутри узла,
+    // ASDK собирает элементы доступности только из подузлов, и вся панель
+    // была для VoiceOver пустой (отзыв Тани 2026-11-28).
+    @objc func customAccessibilityElements() -> [Any]? {
+        return [self.entityKeyboardView]
+    }
+    
     private let defaultToEmojiTab: Bool
     private var stableReorderableGroupOrder: [EntityKeyboardComponent.ReorderCategory: [ItemCollectionId]] = [:]
     private var currentInputData: InputData

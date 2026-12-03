@@ -1372,6 +1372,22 @@ public final class EmojiPagerContentComponent: Component {
             override func touchesShouldCancel(in view: UIView) -> Bool {
                 return true
             }
+            
+            // VoiceOver: стикеры и эмодзи — слои, а не view; элементы для них
+            // строит View (voAccessibilityElements).
+            var voElementsProvider: (() -> [Any]?)?
+            
+            override var accessibilityElements: [Any]? {
+                get {
+                    if UIAccessibility.isVoiceOverRunning, let elements = self.voElementsProvider?() {
+                        return elements
+                    }
+                    return super.accessibilityElements
+                }
+                set {
+                    super.accessibilityElements = newValue
+                }
+            }
         }
         
         private enum VisualItemKey: Hashable {
@@ -1438,6 +1454,8 @@ public final class EmojiPagerContentComponent: Component {
         private var keyboardChildEnvironment: EntityKeyboardChildEnvironment?
         private var activeItemUpdated: ActionSlot<(AnyHashable, AnyHashable?, ComponentTransition)>?
         private var itemLayout: ItemLayout?
+        fileprivate var voElementCache: [String: UIAccessibilityElement] = [:]
+        fileprivate var voElementsSnapshot: [Any]?
         
         private var contextFocusItemKey: EmojiKeyboardItemLayer.Key?
         
@@ -1497,6 +1515,9 @@ public final class EmojiPagerContentComponent: Component {
             self.scrollView.showsVerticalScrollIndicator = true
             self.scrollView.showsHorizontalScrollIndicator = false
             self.scrollView.delegate = self
+            self.scrollView.voElementsProvider = { [weak self] in
+                return self?.voAccessibilityElements()
+            }
             self.scrollView.clipsToBounds = false
             self.scrollView.scrollsToTop = false
             self.addSubview(self.scrollViewClippingView)
@@ -4182,6 +4203,7 @@ public final class EmojiPagerContentComponent: Component {
         }
         
         func update(component: EmojiPagerContentComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<EnvironmentType>, transition: ComponentTransition) -> CGSize {
+            self.voElementsSnapshot = nil
             self.isUpdating = true
             defer {
                 self.isUpdating = false
@@ -4485,6 +4507,7 @@ public final class EmojiPagerContentComponent: Component {
             )
             let itemLayout = extractedExpr
             self.itemLayout = itemLayout
+            self.voElementsSnapshot = nil
             
             self.ignoreScrolling = true
             
@@ -5042,5 +5065,168 @@ public struct StickerPickerInputData: StickerPickerInput, Equatable {
         self.emoji = emoji
         self.stickers = stickers
         self.gifs = gifs
+    }
+}
+
+
+// MARK: - VoiceOver: сетка стикеров и эмодзи
+// Отзыв Тани 2026-11-28: полученные стикеры озвучиваются, а в окне выбора —
+// нет. Ячейки сетки — CALayer, VoiceOver их не видит. Даём элемент на каждый
+// стикер (подпись — его эмодзи) и заголовок набора; двойной тап отправляет
+// стикер так же, как касание.
+private final class VoEmojiPagerItemElement: UIAccessibilityElement {
+    weak var pagerView: EmojiPagerContentComponent.View?
+    var groupId: AnyHashable
+    var item: EmojiPagerContentComponent.Item
+    var isRussian: Bool
+    var cachedLabel: String?
+
+    init(container: Any, pagerView: EmojiPagerContentComponent.View, groupId: AnyHashable, item: EmojiPagerContentComponent.Item, isRussian: Bool) {
+        self.pagerView = pagerView
+        self.groupId = groupId
+        self.item = item
+        self.isRussian = isRussian
+        super.init(accessibilityContainer: container)
+        self.accessibilityTraits = .button
+    }
+
+    override var accessibilityLabel: String? {
+        get {
+            if let cachedLabel = self.cachedLabel {
+                return cachedLabel
+            }
+            let label = EmojiPagerContentComponent.View.voLabel(item: self.item, isRussian: self.isRussian)
+            self.cachedLabel = label
+            return label
+        }
+        set {
+        }
+    }
+
+    override func accessibilityActivate() -> Bool {
+        return self.pagerView?.voActivate(groupId: self.groupId, item: self.item) ?? false
+    }
+}
+
+extension EmojiPagerContentComponent.View {
+    static func voLabel(item: EmojiPagerContentComponent.Item, isRussian: Bool) -> String {
+        switch item.content {
+        case let .staticEmoji(emoji):
+            return emoji
+        case .animation:
+            if let file = item.itemFile?._parse() {
+                for attribute in file.attributes {
+                    switch attribute {
+                    case let .Sticker(displayText, _, _):
+                        if !displayText.isEmpty {
+                            return isRussian ? "Стикер \(displayText)" : "Sticker \(displayText)"
+                        }
+                    case let .CustomEmoji(_, _, alt, _):
+                        if !alt.isEmpty {
+                            return alt
+                        }
+                    default:
+                        break
+                    }
+                }
+                if file.isAnimatedSticker || file.isVideoSticker || file.isStaticSticker {
+                    return isRussian ? "Стикер" : "Sticker"
+                }
+            }
+            return isRussian ? "Стикер" : "Sticker"
+        case let .icon(icon):
+            switch icon {
+            case .add:
+                return isRussian ? "Добавить" : "Add"
+            case .premiumStar:
+                return "Premium"
+            case let .topic(title, _):
+                return title
+            case .stop:
+                return isRussian ? "Без статуса" : "None"
+            }
+        }
+    }
+
+    fileprivate func voAccessibilityElements() -> [Any]? {
+        if let snapshot = self.voElementsSnapshot {
+            return snapshot
+        }
+        guard let component = self.component, let itemLayout = self.itemLayout else {
+            return nil
+        }
+        guard itemLayout.itemGroupLayouts.count == component.contentItemGroups.count else {
+            return nil
+        }
+        let isRussian = component.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.hasPrefix("ru")
+        var elements: [Any] = []
+        var usedKeys = Set<String>()
+        for (groupIndex, group) in component.contentItemGroups.enumerated() {
+            let groupLayout = itemLayout.itemGroupLayouts[groupIndex]
+            if group.fillWithLoadingPlaceholders {
+                continue
+            }
+            if let title = group.title, !title.isEmpty, groupLayout.headerHeight > 1.0 {
+                let key = "h|\(group.groupId)"
+                let element: UIAccessibilityElement
+                if let current = self.voElementCache[key] {
+                    element = current
+                } else {
+                    element = UIAccessibilityElement(accessibilityContainer: self.scrollView)
+                    element.accessibilityTraits = .header
+                    self.voElementCache[key] = element
+                }
+                element.accessibilityLabel = title
+                element.accessibilityFrameInContainerSpace = CGRect(x: 0.0, y: groupLayout.frame.minY, width: itemLayout.width, height: groupLayout.headerHeight)
+                elements.append(element)
+                usedKeys.insert(key)
+            }
+            var itemCount = min(group.items.count, groupLayout.itemCount)
+            if let collapsedItemIndex = groupLayout.collapsedItemIndex {
+                itemCount = min(itemCount, collapsedItemIndex)
+            }
+            for itemIndex in 0 ..< itemCount {
+                let item = group.items[itemIndex]
+                let key = "i|\(group.groupId)|\(item.content.id)"
+                let element: VoEmojiPagerItemElement
+                if let current = self.voElementCache[key] as? VoEmojiPagerItemElement {
+                    element = current
+                    if element.item !== item {
+                        element.item = item
+                        element.cachedLabel = nil
+                    }
+                } else {
+                    element = VoEmojiPagerItemElement(container: self.scrollView, pagerView: self, groupId: group.groupId, item: item, isRussian: isRussian)
+                    self.voElementCache[key] = element
+                }
+                element.accessibilityFrameInContainerSpace = itemLayout.frame(groupIndex: groupIndex, itemIndex: itemIndex)
+                elements.append(element)
+                usedKeys.insert(key)
+            }
+        }
+        if self.voElementCache.count > usedKeys.count {
+            self.voElementCache = self.voElementCache.filter { usedKeys.contains($0.key) }
+        }
+        self.voElementsSnapshot = elements
+        return elements
+    }
+
+    fileprivate func voActivate(groupId: AnyHashable, item: EmojiPagerContentComponent.Item) -> Bool {
+        guard let component = self.component, let itemLayout = self.itemLayout else {
+            return false
+        }
+        guard let groupIndex = component.contentItemGroups.firstIndex(where: { $0.groupId == groupId }), groupIndex < itemLayout.itemGroupLayouts.count,
+              let itemIndex = component.contentItemGroups[groupIndex].items.firstIndex(where: { $0.content.id == item.content.id }) else {
+            return false
+        }
+        let itemKey = EmojiKeyboardItemLayer.Key(groupId: groupId, itemId: item.content.id)
+        if self.visibleItemLayers[itemKey] == nil {
+            self.scrollView.scrollRectToVisible(itemLayout.frame(groupIndex: groupIndex, itemIndex: itemIndex), animated: false)
+        }
+        guard let itemLayer = self.visibleItemLayers[itemKey] else {
+            return false
+        }
+        component.inputInteractionHolder.inputInteraction?.performItemAction(groupId, itemLayer.item, self, self.scrollView.convert(itemLayer.frame, to: self), itemLayer, false)
+        return true
     }
 }

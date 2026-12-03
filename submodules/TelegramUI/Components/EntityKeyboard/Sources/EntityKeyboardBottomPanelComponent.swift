@@ -70,6 +70,11 @@ private final class BottomPanelIconComponent: Component {
             }
         }
         
+        override func accessibilityActivate() -> Bool {
+            self.component?.action()
+            return true
+        }
+        
         func update(component: BottomPanelIconComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
             if self.component?.title != component.title {
                 let text = NSAttributedString(string: component.title, font: Font.medium(15.0), textColor: .white)
@@ -83,6 +88,11 @@ private final class BottomPanelIconComponent: Component {
             }
             
             self.component = component
+            
+            // VoiceOver: название вкладки нарисовано картинкой.
+            self.isAccessibilityElement = true
+            self.accessibilityLabel = component.title
+            self.accessibilityTraits = component.isHighlighted ? [.button, .selected] : [.button]
             
             let textInset: CGFloat = 12.0
             
