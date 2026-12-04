@@ -28,10 +28,11 @@
     <h1>Open Gram — login code for App Review</h1>
     <p>Код входа для проверки App Store. Login codes are sent by Telegram and appear here automatically.</p>
     <ol>
-      <li>In Open Gram, enter the demo phone number from the Review Notes.</li>
-      <li>Wait about 1 minute — the code is published here.</li>
-      <li>Enter the page password from the Review Notes and tap “Show code”.</li>
+      <li>In Open Gram, enter the demo phone number from the Review Notes and tap Next.</li>
+      <li>Here, enter the page password (the demo account “Password” field) and tap “Show code”.</li>
+      <li>Keep this page open: the 5-digit code appears by itself within about 1 minute. Type that code in the app.</li>
     </ol>
+    <p>The page password only opens this page — it is not the login code.</p>
     <form id="form">
       <label for="pass">Page password</label>
       <input id="pass" type="password" autocomplete="current-password" required>
@@ -59,34 +60,52 @@ function setStatus(text, isError) {
   $("status").className = isError ? "err" : "";
 }
 
-async function show() {
-  const pass = $("pass").value;
-  $("code").textContent = "";
-  setStatus("Loading…");
+const POLL_MS = 5000;
+const WAITING = "Waiting for the code… Keep this page open, it updates by itself.";
+let session = 0; // new submit cancels the previous polling loop
+let timer = null;
+
+// Returns false when polling must stop (wrong password).
+async function check(pass, id) {
   let payload;
   try {
     const resp = await fetch("code.json?t=" + Date.now(), { cache: "no-store" });
     payload = await resp.json();
   } catch (e) {
-    setStatus("No code yet. Request a code in the app, wait a minute and try again.", true);
-    return;
+    if (id === session) setStatus("Connection problem, retrying…", true);
+    return true;
   }
   const now = Math.floor(Date.now() / 1000);
   if (!payload.data || payload.expires < now) {
-    setStatus("No fresh code. Request a new code in the app, wait about a minute and tap “Show code” again.", true);
-    return;
+    if (id === session) { $("code").textContent = ""; setStatus(WAITING); }
+    return true;
   }
+  let secret;
   try {
-    const secret = await decrypt(payload.data, pass);
-    const ago = Math.max(0, Math.round((now - secret.received) / 60));
-    $("code").textContent = secret.code;
-    setStatus(ago === 0 ? "Received less than a minute ago." : `Received ${ago} min ago.`);
+    secret = await decrypt(payload.data, pass);
   } catch (e) {
-    setStatus("Wrong page password.", true);
+    if (id === session) { $("code").textContent = ""; setStatus("Wrong page password.", true); }
+    return false;
   }
+  if (id !== session) return false;
+  const ago = Math.max(0, Math.round((now - secret.received) / 60));
+  $("code").textContent = secret.code;
+  setStatus(ago === 0 ? "Received less than a minute ago." : `Received ${ago} min ago.`);
+  return true;
 }
 
-$("form").addEventListener("submit", (e) => { e.preventDefault(); show(); });
+async function poll(pass, id) {
+  const keepGoing = await check(pass, id);
+  if (keepGoing && id === session) timer = setTimeout(() => poll(pass, id), POLL_MS);
+}
+
+$("form").addEventListener("submit", (e) => {
+  e.preventDefault();
+  clearTimeout(timer);
+  $("code").textContent = "";
+  setStatus("Loading…");
+  poll($("pass").value.trim(), ++session);
+});
 </script>
 </body>
 </html>
