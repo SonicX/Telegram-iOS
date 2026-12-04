@@ -184,6 +184,13 @@ final class CommandChatInputPanelItemNode: ListViewItemNode {
                 
                     strongSelf.activateAreaNode.accessibilityLabel = "\(peerName), \(command)"
                     strongSelf.activateAreaNode.accessibilityValue = item.command.command.description
+strongSelf.activateAreaNode.activate = { [weak strongSelf] in
+    guard let strongSelf, let item = strongSelf.item, let listView = strongSelf.voOwnerListView else {
+        return false
+    }
+    item.selected(listView: listView)
+    return true
+}
                     strongSelf.activateAreaNode.frame = CGRect(origin: .zero, size: nodeLayout.size)
                 }
             })

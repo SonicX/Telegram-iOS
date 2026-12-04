@@ -270,6 +270,13 @@ final class HashtagChatInputPanelItemNode: ListViewItemNode {
                     strongSelf.highlightedBackgroundNode.frame = CGRect(origin: CGPoint(x: 0.0, y: 0.0), size: CGSize(width: params.width, height: nodeLayout.size.height + UIScreenPixel))
                     
                     strongSelf.activateAreaNode.accessibilityLabel = item.title
+                    strongSelf.activateAreaNode.activate = { [weak strongSelf] in
+                        guard let strongSelf, let item = strongSelf.item, let listView = strongSelf.voOwnerListView else {
+                            return false
+                        }
+                        item.selected(listView: listView)
+                        return true
+                    }
                     strongSelf.activateAreaNode.frame = CGRect(origin: .zero, size: nodeLayout.size)
                     
                     strongSelf.setRevealOptions([ItemListRevealOption(key: 0, title: item.presentationData.strings.Common_Delete, icon: .none, color: item.presentationData.theme.list.itemDisclosureActions.destructive.fillColor, textColor: item.presentationData.theme.list.itemDisclosureActions.destructive.foregroundColor)])

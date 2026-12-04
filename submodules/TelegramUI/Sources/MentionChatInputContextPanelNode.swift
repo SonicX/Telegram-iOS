@@ -121,6 +121,16 @@ final class MentionChatInputContextPanelNode: ChatInputContextPanelNode {
     }
     
     func updateResults(_ results: [EnginePeer]) {
+        // VoiceOver: список подсказок появился — сообщаем, иначе незрячий
+        // пользователь не знает, что после «@» можно выбрать человека
+        // (отзыв 2026-12-04). Только при появлении, не на каждую букву.
+        if UIAccessibility.isVoiceOverRunning, self.currentResults.isEmpty, !results.isEmpty {
+            let isRussian = self.context.sharedContext.currentPresentationData.with { $0 }.strings.baseLanguageCode.hasPrefix("ru")
+            let text = isRussian ? "Подсказки: \(results.count), выше поля ввода" : "Suggestions: \(results.count), above the text field"
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                UIAccessibility.post(notification: .announcement, argument: text)
+            }
+        }
         self.currentResults = results
         
         var entries: [MentionChatInputContextPanelEntry] = []

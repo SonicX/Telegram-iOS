@@ -235,6 +235,13 @@ final class CommandMenuChatInputPanelItemNode: ListViewItemNode {
                     
                     strongSelf.activateAreaNode.accessibilityLabel = textString.string
                     strongSelf.activateAreaNode.accessibilityValue = commandString.string
+strongSelf.activateAreaNode.activate = { [weak strongSelf] in
+    guard let strongSelf, let item = strongSelf.item, let listView = strongSelf.voOwnerListView else {
+        return false
+    }
+    item.selected(listView: listView)
+    return true
+}
                     strongSelf.activateAreaNode.frame = CGRect(origin: .zero, size: nodeLayout.size)
                     
                     if !mergedTop {

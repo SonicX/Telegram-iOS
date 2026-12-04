@@ -9701,3 +9701,21 @@ private func findAccessibilityFocus(_ node: ASDisplayNode) -> Bool {
     }
     return false
 }
+
+
+public extension ListViewItemNode {
+    /// Список, в котором лежит строка: для двойного тапа VoiceOver по строке
+    /// списков подсказок (@-упоминания, хэштеги, команды) — там у
+    /// AccessibilityAreaNode не было `activate`, и двойной тап не выбирал
+    /// подсказку (отзыв 2026-12-04).
+    var voOwnerListView: ListView? {
+        var node = self.supernode
+        while let current = node {
+            if let listView = current as? ListView {
+                return listView
+            }
+            node = current.supernode
+        }
+        return nil
+    }
+}
