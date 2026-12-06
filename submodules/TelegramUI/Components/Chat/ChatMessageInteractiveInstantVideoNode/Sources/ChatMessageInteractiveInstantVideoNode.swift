@@ -1722,6 +1722,21 @@ public class ChatMessageInteractiveInstantVideoNode: ASDisplayNode {
             item.context.sharedContext.mediaManager.playlistControl(.playback(.togglePlayPause), type: .voice)
             return true
         }
+        // Незагруженный кружок (чужой канал без автозагрузки): плеер плейлиста
+        // сам файл НЕ качает — ждёт, пока загрузку запустит нода в ленте, и
+        // висит в buffering без звука (лог 2026-12-05, LOVEтамин: три кружка,
+        // status=fetch:Remote, через 1,5 с buffering progress 0.0 и ни одного
+        // запроса файла). Зрячий сначала жмёт кнопку загрузки; под VO
+        // запускаем загрузку сами и сразу играем.
+        if let status = self.status, case let .fetchStatus(fetchStatus) = status.mediaStatus, let file = self.media {
+            switch fetchStatus {
+            case .Remote, .Paused:
+                voDiagLog("[VO-DIAG][ROUND] fetch-start msg=\(item.message.id.id)")
+                self.fetchDisposable.set(messageMediaFileInteractiveFetched(context: item.context, message: item.message, file: file, userInitiated: true).startStrict())
+            default:
+                break
+            }
+        }
         voDiagLog("[VO-DIAG][ROUND] audio-before \(ChatMessageInteractiveInstantVideoNode.voAudioStateDescription()) incoming=\(item.message.effectivelyIncoming(item.context.account.peerId))")
         let opened = item.controllerInteraction.openMessage(item.message, OpenMessageParams(mode: .default))
         voDiagLog("[VO-DIAG][ROUND] activate msg=\(item.message.id.id) open=\(opened) status=\(statusString)")

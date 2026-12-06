@@ -1476,6 +1476,31 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
         }
     }
     
+    /// Время сообщения для VoiceOver: сегодня — «14:05», вчера — «вчера,
+    /// 14:05», в этом году — «5 декабря, 14:05», раньше — с годом.
+    static func voSpokenTime(timestamp: Int32, languageCode: String) -> String {
+        let date = Date(timeIntervalSince1970: TimeInterval(timestamp))
+        let calendar = Calendar.current
+        let isRussian = languageCode.hasPrefix("ru")
+        let locale = Locale(identifier: isRussian ? "ru_RU" : (languageCode.isEmpty ? "en_US" : languageCode))
+        let timeFormatter = DateFormatter()
+        timeFormatter.locale = locale
+        timeFormatter.dateStyle = .none
+        timeFormatter.timeStyle = .short
+        let time = timeFormatter.string(from: date)
+        if calendar.isDateInToday(date) {
+            return time
+        }
+        if calendar.isDateInYesterday(date) {
+            return "\(isRussian ? "вчера" : "yesterday"), \(time)"
+        }
+        let dateFormatter = DateFormatter()
+        dateFormatter.locale = locale
+        let sameYear = calendar.component(.year, from: date) == calendar.component(.year, from: Date())
+        dateFormatter.setLocalizedDateFormatFromTemplate(sameYear ? "dMMMM" : "dMMMMyyyy")
+        return "\(dateFormatter.string(from: date)), \(time)"
+    }
+
     override public var accessibilityValue: String? {
         get {
             guard let item = self.item else {
@@ -1499,6 +1524,7 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         if message.flags.contains(.Incoming), !initialHideAuthor, let author = message.author, case .user = author {
                             result += "\n\(item.presentationData.strings.VoiceOver_ChatList_MessageFrom(author.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)).string)"
                         }
+                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         result += "\n\(messageText)"
                         return result
                     } else if !peers.isEmpty {
@@ -1541,6 +1567,10 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         if !message.flags.contains(.Incoming), let combinedReadState = peerData.combinedReadState, combinedReadState.isOutgoingMessageIndexRead(message.index) {
                             result += "\n\(item.presentationData.strings.VoiceOver_ChatList_MessageRead)"
                         }
+                        // Время последнего сообщения — до текста, как в
+                        // официальном клиенте (отзыв 2026-12-06): в конце
+                        // длинного сообщения до него не добраться.
+                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         result += "\n\(messageText)"
                         // VoiceOver: «@» и реакции — СРАЗУ после названия чата, до
                         // текста, и с количеством (отзыв 2026-11: в конце длинного
