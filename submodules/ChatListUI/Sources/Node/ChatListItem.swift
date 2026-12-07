@@ -1524,8 +1524,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         if message.flags.contains(.Incoming), !initialHideAuthor, let author = message.author, case .user = author {
                             result += "\n\(item.presentationData.strings.VoiceOver_ChatList_MessageFrom(author.displayTitle(strings: item.presentationData.strings, displayOrder: item.presentationData.nameDisplayOrder)).string)"
                         }
-                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         result += "\n\(messageText)"
+                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         return result
                     } else if !peers.isEmpty {
                         var result = ""
@@ -1570,8 +1570,8 @@ public class ChatListItemNode: ItemListRevealOptionsItemNode {
                         // Время последнего сообщения — до текста, как в
                         // официальном клиенте (отзыв 2026-12-06): в конце
                         // длинного сообщения до него не добраться.
-                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         result += "\n\(messageText)"
+                        result += "\n\(ChatListItemNode.voSpokenTime(timestamp: message.timestamp, languageCode: item.presentationData.strings.baseLanguageCode))"
                         // VoiceOver: «@» и реакции — СРАЗУ после названия чата, до
                         // текста, и с количеством (отзыв 2026-11: в конце длинного
                         // сообщения до них не добраться).
